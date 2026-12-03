@@ -41,7 +41,7 @@ static OS_VERSION_RE: LazyLock<Regex> = LazyLock::new(|| {
 
 /// Extracts commit hash from version string: `v4.20728-234-g1a2b3c4d5-dirty` → `1a2b3c4d5`
 static COMMIT_HASH_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"-g([0-9a-fA-F]{7,})").expect("bad commit hash regex")
+    Regex::new(r"(?:-g|/HEAD/)([0-9a-fA-F]{7,40})(?:-|\s|$)").expect("bad commit hash regex")
 });
 
 /// Extracts base version: `v4.20728` from `Iceman/master/v4.20728-234-g...`
@@ -90,7 +90,7 @@ pub fn parse_detailed_hw_version(output: &str) -> HwVersionInfo {
 /// Compare two PM3 version strings.
 ///
 /// Strategy:
-/// 1. Extract commit hashes (`-gHHHHHHH`). If both present, compare them.
+/// 1. Extract commit hashes (`-gHHHHHHH` or `/HEAD/HHHHHHH`). If both present, compare them.
 /// 2. Fallback: compare base versions (`v4.NNNNN`).
 /// 3. If neither is parseable, return false (mismatch — safer to prompt update).
 ///
@@ -369,5 +369,18 @@ OS......... Iceman/master/v4.20469-164-g0e95c62ad-suspect 2025-08-02 22:16:55 ef
         assert!(info.client_version.contains("v4.20728"), "client: {}", info.client_version);
         assert!(info.os_version.contains("v4.20469"), "os: {}", info.os_version);
         assert!(!info.versions_match, "should NOT match — different commits");
+    }
+}
+
+#[cfg(test)]
+mod detached_head_tests {
+    use super::*;
+    #[test]
+    fn detached_head_builds_compare_revision() {
+        assert!(compare_versions("Iceman/HEAD/1234abcd-suspect",
+            "Iceman/HEAD/1234abcd-dirty-suspect"));
+        assert!(!compare_versions("Iceman/HEAD/1234abcd-suspect",
+            "Iceman/HEAD/bbbbbbbb-dirty-suspect"));
+        assert!(!compare_versions("unknown", "unknown"));
     }
 }
