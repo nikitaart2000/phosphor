@@ -101,7 +101,7 @@ export function ScanStep({
             [+] Card detected
           </div>
           <div style={{ color: 'var(--green-dim)', marginTop: '8px' }}>
-            TYPE   : {cardType}
+            TYPE   : {cardType === 'EMV' ? 'EMV Payment Card' : cardType}
           </div>
           <div style={{ color: 'var(--green-dim)' }}>
             UID    : {cardData.uid}
@@ -110,14 +110,14 @@ export function ScanStep({
             FREQ   : {freqLabel}
           </div>
           {decodedEntries.map(([key, value]) => (
-            <div key={key} style={{ color: 'var(--green-dim)' }}>
+            <div key={key} style={{ color: 'var(--green-dim)', overflowWrap: 'anywhere' }}>
               {key.toUpperCase().padEnd(7)}: {value}
             </div>
           ))}
 
           {cloneable === false && (
             <div style={{ color: 'var(--amber)', marginTop: '12px', fontWeight: 600 }}>
-              [!!] This card type cannot be cloned
+              {cardType === 'EMV' ? '[=] Read-only application discovery. No payment transaction performed.' : '[!!] This card type cannot be cloned'}
             </div>
           )}
 

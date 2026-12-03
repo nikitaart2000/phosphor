@@ -3,7 +3,7 @@ use tauri::{AppHandle, State};
 
 use crate::cards::types::CardType;
 use crate::error::AppError;
-use crate::pm3::{command_builder, connection, output_parser};
+use crate::pm3::{command_builder, connection, emv, output_parser};
 use crate::state::{WizardAction, WizardMachine, WizardState};
 
 #[tauri::command]
@@ -35,6 +35,21 @@ pub async fn scan_card(
     let mut outcomes = Vec::new();
     for (command, parser, is_hf) in searches {
         let result = connection::run_command(&app, &port, command).await;
+        let emv_candidate = if is_hf {
+            result.as_ref().ok().and_then(|output| {
+                if parser(output).is_none() { output_parser::parse_emv_candidate(output) } else { None }
+            })
+        } else { None };
+        if let Some(radio) = emv_candidate {
+            connection::emit_output(&app, "[=] Checking contactless payment applications (PPSE)...", false);
+            match connection::run_command(&app, &port, emv::PPSE_COMMAND).await {
+                Ok(output) => match emv::parse_ppse(&output) {
+                    Ok(applications) => return finish_scan(&machine, CardType::EMV, emv::card_data(radio, &applications)),
+                    Err(reason) => connection::emit_output(&app, &format!("[=] EMV not confirmed: {reason}"), false),
+                },
+                Err(error) => connection::emit_output(&app, &format!("[!] PPSE query failed: {error}"), true),
+            }
+        }
         match super::scan_result::classify(result, parser) {
             super::scan_result::SearchOutcome::Supported(card_type, mut card_data) => {
                 if is_hf {

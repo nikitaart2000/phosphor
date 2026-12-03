@@ -191,6 +191,12 @@ export const CARD_DISPLAY: Record<CardType, CardDisplayInfo> = {
     blankType: 'MagicUltralight',
     description: '13.56 MHz NXP NTAG series (213/215/216), common in NFC applications',
   },
+  EMV: {
+    displayName: 'EMV Payment Card',
+    frequency: 'HF',
+    blankType: 'MagicMifareGen4GTU', // Unused: application discovery is read-only.
+    description: 'Contactless payment application directory; read-only identification',
+  },
   DESFire: {
     displayName: 'MIFARE DESFire',
     frequency: 'HF',
@@ -309,6 +315,7 @@ export const CARD_DECODED_FIELDS: Partial<Record<CardType, string[]>> = {
   MifareClassic4K: ['uid', 'atqa', 'sak', 'prng', 'magic', 'uid_size'],
   MifareUltralight: ['uid', 'atqa', 'sak', 'uid_size', 'ul_type'],
   NTAG: ['uid', 'atqa', 'sak', 'uid_size', 'ntag_type'],
+  EMV: ['atqa', 'sak', 'ats', 'applications'],
   DESFire: ['uid', 'atqa', 'sak', 'ats'],
   IClass: ['uid'],
 };

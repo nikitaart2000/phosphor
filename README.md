@@ -64,6 +64,18 @@ npx tauri build    # production build
 
 The PM3 client binary and its DLLs go in `src-tauri/binaries/` and `src-tauri/pm3-libs/`. See `tauri.conf.json` for the resource mapping.
 
+### EMV application discovery
+
+The scanner probes unrecognized ISO14443-A / ISO14443-4 cards with a PPSE
+SELECT (`emv pse -sa2`). Only a successful response containing the contactless
+payment directory and valid application AIDs confirms EMV. The result shows
+application labels, AIDs and selection priorities alongside the radio metadata.
+
+This is read-only application discovery, not a payment or cloning workflow.
+It does not send GPO, GENERATE AC, PIN verification or record-reading commands.
+A card that does not expose PPSE remains unconfirmed; an `EMV` hint in HF search
+output alone does not identify it. Tests use synthetic responses, not card scans.
+
 ## Tech stack
 
 Tauri v2, React 19, TypeScript, XState v5, Rust. Dual state machine architecture: Rust backend (WizardMachine) and frontend (XState) stay in sync through Tauri commands.

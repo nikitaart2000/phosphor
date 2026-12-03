@@ -586,6 +586,7 @@ pub fn build_clone_command(
         | CardType::MifareUltralight
         | CardType::NTAG
         | CardType::DESFire
+        | CardType::EMV
         | CardType::IClass => None,
     }
 }
