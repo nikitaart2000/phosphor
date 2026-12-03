@@ -64,6 +64,18 @@ npx tauri build    # production build
 
 The PM3 client binary and its DLLs go in `src-tauri/binaries/` and `src-tauri/pm3-libs/`. See `tauri.conf.json` for the resource mapping.
 
+### Linux builds
+
+Linux uses `src-tauri/tauri.linux.conf.json` to select Debian packaging and
+exclude Windows DLLs and bundled firmware. The default Windows NSIS
+configuration remains unchanged.
+
+Install the Tauri v2 Linux build prerequisites, Node.js 22.12+ and Rust, then
+run `npm ci` and `npm run tauri -- build`. The x86_64 Linux sidecar is a shell
+wrapper requiring a separately installed, device-compatible Proxmark3 client
+at `/usr/local/bin/proxmark3` or `/usr/bin/proxmark3`. Firmware images are not
+bundled on Linux. Other Linux architectures require their own sidecar wrapper.
+
 ## Tech stack
 
 Tauri v2, React 19, TypeScript, XState v5, Rust. Dual state machine architecture: Rust backend (WizardMachine) and frontend (XState) stay in sync through Tauri commands.
