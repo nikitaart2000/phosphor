@@ -129,7 +129,7 @@ fn field<'a>(fields: &[(u32, &'a [u8])], tag: u32) -> Option<&'a [u8]> {
 }
 
 /// Bounded BER-TLV decoder. Only definite lengths and at most three tag bytes.
-fn tlvs(mut data: &[u8]) -> Result<Vec<(u32, &[u8])>, String> {
+pub(super) fn tlvs(mut data: &[u8]) -> Result<Vec<(u32, &[u8])>, String> {
     let mut result = Vec::new();
     while !data.is_empty() {
         let first = data[0];

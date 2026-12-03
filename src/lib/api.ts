@@ -277,3 +277,32 @@ export async function deleteSavedCard(id: number): Promise<void> {
 export async function runRawCommand(port: string, command: string): Promise<string> {
   return invoke<string>('run_raw_command', { port, command });
 }
+
+export interface EmvRecordTag {
+  tag: string;
+  name: string;
+  length: number;
+  value: string;
+  depth: number;
+}
+
+export interface EmvRecord {
+  application: string | null;
+  sfi: number;
+  record: number;
+  status: string | null;
+  message: string;
+  tags: EmvRecordTag[];
+  parse_error: string | null;
+}
+
+export interface EmvRecordDetails {
+  fields: Record<string, string>;
+  partial: boolean;
+  records: EmvRecord[];
+}
+
+/** Read the PM3-selected EMV application's records; backend filters track and security fields. */
+export async function readEmvRecords(): Promise<EmvRecordDetails> {
+  return invoke<EmvRecordDetails>('read_emv_records');
+}

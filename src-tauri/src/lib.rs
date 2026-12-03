@@ -28,6 +28,7 @@ pub fn run() {
             app.manage(Mutex::new(WizardMachine::new()));
             app.manage(FlashState::new());
             app.manage(HfOperationState::new());
+            app.manage(commands::emv::EmvReadState::default());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -36,6 +37,7 @@ pub fn run() {
             commands::device::detect_device,
             commands::blank::detect_blank,
             commands::scan::scan_card,
+            commands::emv::read_emv_records,
             commands::write::write_clone,
             commands::write::write_clone_with_data,
             commands::write::verify_clone,

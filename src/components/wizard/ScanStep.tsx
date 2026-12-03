@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { EmvRecordsPanel } from './EmvRecordsPanel';
 import { TerminalPanel } from '../shared/TerminalPanel';
 import { useSfx } from '../../hooks/useSfx';
 import type { CardData, CardType, Frequency } from '../../machines/types';
@@ -34,6 +35,7 @@ export function ScanStep({
   skipSwapConfirm,
 }: ScanStepProps) {
   const sfx = useSfx();
+  const [isReadingEmv, setIsReadingEmv] = useState(false);
   const [spinnerIdx, setSpinnerIdx] = useState(0);
   const [pulseOn, setPulseOn] = useState(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -117,15 +119,18 @@ export function ScanStep({
 
           {cloneable === false && (
             <div style={{ color: 'var(--amber)', marginTop: '12px', fontWeight: 600 }}>
-              {cardType === 'EMV' ? '[=] Read-only application discovery. No payment transaction performed.' : '[!!] This card type cannot be cloned'}
+              {cardType === 'EMV' ? '[=] Application directory confirmed. Card writing is not supported.' : '[!!] This card type cannot be cloned'}
             </div>
           )}
+
+          {cardType === 'EMV' && <EmvRecordsPanel key={cardData.uid} onBusyChange={setIsReadingEmv} />}
 
           {/* Action buttons */}
           <div style={{ marginTop: '16px', display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
             {/* BACK button */}
             {onBack && (
               <button
+                disabled={isReadingEmv}
                 onClick={() => { sfx.action(); onBack(); }}
                 style={{
                   ...btnBase,
@@ -156,7 +161,7 @@ export function ScanStep({
                   setShowSaveInput(true);
                   setSaveStatus('idle');
                 }}
-                disabled={showSaveInput}
+                disabled={showSaveInput || isReadingEmv}
                 style={{
                   ...btnBase,
                   color: 'var(--amber)',

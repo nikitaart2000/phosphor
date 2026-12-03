@@ -11,3 +11,4 @@ pub mod wizard;
 pub mod write;
 
 mod scan_result;
+pub mod emv;
