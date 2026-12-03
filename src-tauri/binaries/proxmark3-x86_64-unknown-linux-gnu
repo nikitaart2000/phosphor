@@ -1,0 +1,9 @@
+#!/bin/sh
+# Use a separately installed Linux client; Windows bundles its own executable.
+for client in /usr/local/bin/proxmark3 /usr/bin/proxmark3; do
+    if [ -x "$client" ]; then
+        exec "$client" "$@"
+    fi
+done
+printf '%s\n' 'Proxmark3 client not found. Install it in /usr/local/bin or /usr/bin.' >&2
+exit 127
