@@ -158,11 +158,7 @@ async fn execute_pm3(app: &AppHandle, port: &str, cmd: &str) -> Result<String, A
                 cmd
             ))),
             _ => {
-                let detail = if stderr.is_empty() {
-                    strip_ansi(&stdout)
-                } else {
-                    strip_ansi(&stderr)
-                };
+                let detail = strip_ansi(&format!("{stdout}\n{stderr}"));
                 Err(AppError::CommandFailed(format!(
                     "Exit code {}: {}",
                     code, detail
@@ -566,11 +562,7 @@ async fn try_sidecar_silent(app: &AppHandle, port: &str, cmd: &str) -> Result<St
             cmd
         ))),
         _ => {
-            let detail = if stderr.is_empty() {
-                strip_ansi(&stdout)
-            } else {
-                strip_ansi(&stderr)
-            };
+            let detail = strip_ansi(&format!("{stdout}\n{stderr}"));
             Err(AppError::CommandFailed(format!(
                 "Exit code {}: {}",
                 code, detail
