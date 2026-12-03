@@ -210,6 +210,57 @@ pub async fn run_command(app: &AppHandle, port: &str, cmd: &str) -> Result<Strin
     }
 }
 
+/// Fixed record-reading operation. Never emit raw output or raw error text:
+/// `emv reader` can print PAN, tracks and other private fields. Incognito also
+/// disables the client's own history/preferences/log files.
+pub async fn read_emv_records_private(app: &AppHandle, port: &str) -> Result<String, AppError> {
+    if !PORT_RE.is_match(port) {
+        return Err(AppError::CommandFailed("Invalid serial port".into()));
+    }
+    let command = app.shell().sidecar("proxmark3")
+        .map_err(|_| AppError::CommandFailed("Proxmark3 sidecar unavailable".into()))?;
+    let (mut events, child) = command
+        .args(["-p", port, "--incognito", "-f", "-c", "emv reader -v"])
+        .spawn().map_err(|_| AppError::CommandFailed("Could not start Proxmark3 reader".into()))?;
+    struct ChildGuard(Option<CommandChild>);
+    impl Drop for ChildGuard {
+        fn drop(&mut self) {
+            if let Some(child) = self.0.take() { let _ = child.kill(); }
+        }
+    }
+    let mut guard = ChildGuard(Some(child));
+    let mut output = Vec::new();
+    let read = async {
+        while let Some(event) = events.recv().await {
+            match event {
+                CommandEvent::Stdout(bytes) => {
+                    if output.len() + bytes.len() + 1 > 256 * 1024 {
+                        return Err(AppError::CommandFailed("EMV output exceeded the read limit".into()));
+                    }
+                    output.extend(bytes);
+                    output.push(b'\n');
+                }
+                CommandEvent::Terminated(payload) => {
+                    guard.0.take();
+                    return if payload.code == Some(0) {
+                        Ok(String::from_utf8_lossy(&output).into_owned())
+                    } else {
+                        Err(AppError::CommandFailed("EMV reading failed; check the card position and connection".into()))
+                    };
+                }
+                CommandEvent::Error(_) => return Err(AppError::CommandFailed("EMV reader process failed".into())),
+                _ => {}
+            }
+        }
+        Err(AppError::CommandFailed("EMV reader ended without a result".into()))
+    };
+    match timeout(Duration::from_secs(60), read).await {
+        Ok(result) => result,
+        Err(_) if !output.is_empty() => Ok(format!("{}\n[!] EMV reader timeout; partial output", String::from_utf8_lossy(&output))),
+        Err(_) => Err(AppError::Timeout("EMV reading exceeded 60 seconds".into())),
+    }
+}
+
 // ---------------------------------------------------------------------------
 // HF Operation State — holds child process for cancellation + dump file path
 // ---------------------------------------------------------------------------
@@ -309,7 +360,7 @@ fn spawn_pm3(
     let args = ["-p", port, "-f", "-c", cmd];
 
     // Try sidecar first
-    if let Ok(sidecar_cmd) = app.shell().sidecar("binaries/proxmark3") {
+    if let Ok(sidecar_cmd) = app.shell().sidecar("proxmark3") {
         if let Ok(result) = sidecar_cmd.args(&args).spawn() {
             return Ok(result);
         }
@@ -528,7 +579,7 @@ fn build_port_candidates() -> Vec<String> {
 async fn try_sidecar_silent(app: &AppHandle, port: &str, cmd: &str) -> Result<String, AppError> {
     let sidecar = app
         .shell()
-        .sidecar("binaries/proxmark3")
+        .sidecar("proxmark3")
         .map_err(|e| AppError::CommandFailed(format!("Sidecar not available: {}", e)))?;
 
     let output_future = sidecar

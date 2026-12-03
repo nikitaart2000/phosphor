@@ -9,3 +9,6 @@ pub mod saved;
 pub mod scan;
 pub mod wizard;
 pub mod write;
+
+mod scan_result;
+pub mod emv;

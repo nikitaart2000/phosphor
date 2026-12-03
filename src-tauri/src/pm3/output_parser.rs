@@ -924,6 +924,25 @@ pub fn parse_lf_search(output: &str) -> Option<(CardType, CardData)> {
 
 /// Parse `hf search` output (optionally enriched with `hf 14a info` / `hf mf info`).
 /// Returns (CardType, CardData) for detected HF cards.
+/// A generic ISO14443-4 candidate is not confirmed EMV until PPSE succeeds.
+pub fn parse_emv_candidate(output: &str) -> Option<CardData> {
+    let clean = strip_ansi(output);
+    if !clean.contains("Valid ISO 14443-A tag found") { return None; }
+    let sak = HF_SAK_RE.captures(&clean)?;
+    if u8::from_str_radix(&sak[1], 16).ok()? & 0x20 == 0 { return None; }
+    let uid = HF_UID_RE.captures(&clean)?[1].chars()
+        .filter(|c| c.is_ascii_hexdigit()).collect::<String>().to_uppercase();
+    if ![8, 14, 20].contains(&uid.len()) { return None; }
+    let mut decoded = HashMap::new();
+    decoded.insert("sak".into(), sak[1].to_uppercase());
+    for (key, re) in [("atqa", &*HF_ATQA_RE), ("ats", &*HF_ATS_RE)] {
+        if let Some(caps) = re.captures(&clean) {
+            decoded.insert(key.into(), caps[1].trim().to_uppercase());
+        }
+    }
+    Some(CardData { uid, raw: String::new(), decoded })
+}
+
 pub fn parse_hf_search(output: &str) -> Option<(CardType, CardData)> {
     let clean = strip_ansi(output);
 

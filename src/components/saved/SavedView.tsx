@@ -242,7 +242,7 @@ export function SavedView() {
             {`  FREQ ........ ${formatFrequency(expanded.frequency)}`}
           </div>
           <div style={{ color: 'var(--green-mid)' }}>
-            {`  BLANK ....... ${expanded.recommendedBlank}`}
+            {`  BLANK ....... ${expanded.cardType === 'EMV' ? 'NOT APPLICABLE (READ-ONLY)' : expanded.recommendedBlank}`}
           </div>
           <div style={{ color: 'var(--green-mid)' }}>
             {`  CLONEABLE ... ${expanded.cloneable ? 'YES' : 'NO'}`}

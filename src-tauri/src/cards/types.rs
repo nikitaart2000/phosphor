@@ -43,6 +43,7 @@ pub enum CardType {
     MifareUltralight,
     NTAG,
     DESFire,
+    EMV,
     IClass,
 }
 
@@ -80,6 +81,7 @@ impl CardType {
             | CardType::MifareUltralight
             | CardType::NTAG
             | CardType::DESFire
+            | CardType::EMV
             | CardType::IClass => Frequency::HF,
         }
     }
@@ -118,13 +120,14 @@ impl CardType {
             CardType::MifareUltralight => "MIFARE Ultralight",
             CardType::NTAG => "NTAG",
             CardType::DESFire => "DESFire",
+            CardType::EMV => "EMV payment card",
             CardType::IClass => "iCLASS",
         }
     }
 
     pub fn is_cloneable(&self) -> bool {
         match self {
-            CardType::DESFire => false,
+            CardType::DESFire | CardType::EMV => false,
             CardType::COTAG => false,
             CardType::EM4x50 => false,
             CardType::Hitag => false,
@@ -137,6 +140,7 @@ impl CardType {
     #[allow(dead_code)]
     pub fn non_cloneable_reason(&self) -> Option<&str> {
         match self {
+            CardType::EMV => Some("Application discovery only; writing is not supported"),
             CardType::DESFire => Some("DESFire uses AES encryption; cloning not supported"),
             CardType::COTAG => Some("Read-only, no clone commands available"),
             CardType::EM4x50 => Some("Requires native EM4x50 blank, not T5577-compatible"),
@@ -198,7 +202,8 @@ impl CardType {
             CardType::MifareClassic1K | CardType::MifareClassic4K => BlankType::MagicMifareGen1a,
             CardType::MifareUltralight => BlankType::MagicUltralight,
             CardType::NTAG => BlankType::MagicUltralight,
-            CardType::DESFire => BlankType::MagicMifareGen4GTU,
+            // Required placeholder for read-only card types; never used for writing.
+            CardType::DESFire | CardType::EMV => BlankType::MagicMifareGen4GTU,
             CardType::IClass => BlankType::IClassBlank,
         }
     }

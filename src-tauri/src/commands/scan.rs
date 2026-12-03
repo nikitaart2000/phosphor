@@ -1,9 +1,9 @@
 use std::sync::Mutex;
 use tauri::{AppHandle, State};
 
-use crate::cards::types::{CardType, RecoveryAction};
+use crate::cards::types::CardType;
 use crate::error::AppError;
-use crate::pm3::{command_builder, connection, output_parser};
+use crate::pm3::{command_builder, connection, emv, output_parser};
 use crate::state::{WizardAction, WizardMachine, WizardState};
 
 #[tauri::command]
@@ -28,71 +28,43 @@ pub async fn scan_card(
         port
     };
 
-    // 1. Try LF search first (fast path for 125 kHz cards)
-    let lf_result =
-        connection::run_command(&app, &port, command_builder::build_lf_search()).await;
-
-    if let Ok(ref output) = lf_result {
-        if let Some((card_type, card_data)) = output_parser::parse_lf_search(output) {
-            return finish_scan(&machine, card_type, card_data);
+    let searches: [(&str, super::scan_result::SearchParser, bool); 2] = [
+        (command_builder::build_lf_search(), output_parser::parse_lf_search, false),
+        (command_builder::build_hf_search(), output_parser::parse_hf_search, true),
+    ];
+    let mut outcomes = Vec::new();
+    for (command, parser, is_hf) in searches {
+        let result = connection::run_command(&app, &port, command).await;
+        let emv_candidate = if is_hf {
+            result.as_ref().ok().and_then(|output| {
+                if parser(output).is_none() { output_parser::parse_emv_candidate(output) } else { None }
+            })
+        } else { None };
+        if let Some(radio) = emv_candidate {
+            connection::emit_output(&app, "[=] Checking contactless payment applications (PPSE)...", false);
+            match connection::run_command(&app, &port, emv::PPSE_COMMAND).await {
+                Ok(output) => match emv::parse_ppse(&output) {
+                    Ok(applications) => return finish_scan(&machine, CardType::EMV, emv::card_data(radio, &applications)),
+                    Err(reason) => connection::emit_output(&app, &format!("[=] EMV not confirmed: {reason}"), false),
+                },
+                Err(error) => connection::emit_output(&app, &format!("[!] PPSE query failed: {error}"), true),
+            }
         }
-    }
-
-    // 2. LF found nothing → try HF search (13.56 MHz)
-    let hf_result =
-        connection::run_command(&app, &port, command_builder::build_hf_search()).await;
-
-    match hf_result {
-        Ok(output) => {
-            if let Some((card_type, mut card_data)) = output_parser::parse_hf_search(&output)
-            {
-                // Enrich HF data with protocol-specific info commands
-                enrich_hf_data(&app, &port, &card_type, &mut card_data).await;
+        match super::scan_result::classify(result, parser) {
+            super::scan_result::SearchOutcome::Supported(card_type, mut card_data) => {
+                if is_hf {
+                    enrich_hf_data(&app, &port, &card_type, &mut card_data).await;
+                }
                 return finish_scan(&machine, card_type, card_data);
             }
-
-            // Neither LF nor HF found a card
-            let mut m = machine.lock().map_err(|e| {
-                AppError::CommandFailed(format!("State lock poisoned: {}", e))
-            })?;
-            m.transition(WizardAction::ReportError {
-                message: "No card detected".to_string(),
-                user_message: "No card found. Place the card on the reader and try again."
-                    .to_string(),
-                recoverable: true,
-                recovery_action: Some(RecoveryAction::Retry),
-            })?;
-            Ok(m.current.clone())
-        }
-        Err(_) => {
-            // HF search also failed — check if LF had a connection error
-            if let Err(e) = lf_result {
-                let mut m = machine.lock().map_err(|e| {
-                    AppError::CommandFailed(format!("State lock poisoned: {}", e))
-                })?;
-                m.transition(WizardAction::ReportError {
-                    message: e.to_string(),
-                    user_message: "Scan failed. Check device connection.".to_string(),
-                    recoverable: true,
-                    recovery_action: Some(RecoveryAction::Reconnect),
-                })?;
-                Ok(m.current.clone())
-            } else {
-                let mut m = machine.lock().map_err(|e| {
-                    AppError::CommandFailed(format!("State lock poisoned: {}", e))
-                })?;
-                m.transition(WizardAction::ReportError {
-                    message: "No card detected".to_string(),
-                    user_message:
-                        "No card found. Place the card on the reader and try again."
-                            .to_string(),
-                    recoverable: true,
-                    recovery_action: Some(RecoveryAction::Retry),
-                })?;
-                Ok(m.current.clone())
-            }
+            outcome => outcomes.push(outcome),
         }
     }
+    let mut m = machine.lock().map_err(|e| {
+        AppError::CommandFailed(format!("State lock poisoned: {}", e))
+    })?;
+    m.transition(super::scan_result::failure_action(&outcomes))?;
+    Ok(m.current.clone())
 }
 
 /// Enrich HF card data with protocol-specific info commands.

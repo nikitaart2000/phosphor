@@ -239,6 +239,11 @@ impl WizardMachine {
         }
 
         let next = match (&self.current, &action) {
+            (WizardState::CardIdentified { card_type: CardType::EMV, .. },
+                WizardAction::StartHfProcess | WizardAction::ProceedToWrite { .. }) => {
+                return Err(AppError::InvalidTransition("EMV application discovery is read-only".into()));
+            }
+
             // Idle -> DetectingDevice
             (WizardState::Idle, WizardAction::StartDetection) => WizardState::DetectingDevice,
 

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { EmvRecordsPanel } from './EmvRecordsPanel';
 import { TerminalPanel } from '../shared/TerminalPanel';
 import { useSfx } from '../../hooks/useSfx';
 import type { CardData, CardType, Frequency } from '../../machines/types';
@@ -34,6 +35,7 @@ export function ScanStep({
   skipSwapConfirm,
 }: ScanStepProps) {
   const sfx = useSfx();
+  const [isReadingEmv, setIsReadingEmv] = useState(false);
   const [spinnerIdx, setSpinnerIdx] = useState(0);
   const [pulseOn, setPulseOn] = useState(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -101,7 +103,7 @@ export function ScanStep({
             [+] Card detected
           </div>
           <div style={{ color: 'var(--green-dim)', marginTop: '8px' }}>
-            TYPE   : {cardType}
+            TYPE   : {cardType === 'EMV' ? 'EMV Payment Card' : cardType}
           </div>
           <div style={{ color: 'var(--green-dim)' }}>
             UID    : {cardData.uid}
@@ -110,22 +112,25 @@ export function ScanStep({
             FREQ   : {freqLabel}
           </div>
           {decodedEntries.map(([key, value]) => (
-            <div key={key} style={{ color: 'var(--green-dim)' }}>
+            <div key={key} style={{ color: 'var(--green-dim)', overflowWrap: 'anywhere' }}>
               {key.toUpperCase().padEnd(7)}: {value}
             </div>
           ))}
 
           {cloneable === false && (
             <div style={{ color: 'var(--amber)', marginTop: '12px', fontWeight: 600 }}>
-              [!!] This card type cannot be cloned
+              {cardType === 'EMV' ? '[=] Application directory confirmed. Card writing is not supported.' : '[!!] This card type cannot be cloned'}
             </div>
           )}
+
+          {cardType === 'EMV' && <EmvRecordsPanel key={cardData.uid} onBusyChange={setIsReadingEmv} />}
 
           {/* Action buttons */}
           <div style={{ marginTop: '16px', display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
             {/* BACK button */}
             {onBack && (
               <button
+                disabled={isReadingEmv}
                 onClick={() => { sfx.action(); onBack(); }}
                 style={{
                   ...btnBase,
@@ -156,7 +161,7 @@ export function ScanStep({
                   setShowSaveInput(true);
                   setSaveStatus('idle');
                 }}
-                disabled={showSaveInput}
+                disabled={showSaveInput || isReadingEmv}
                 style={{
                   ...btnBase,
                   color: 'var(--amber)',

@@ -37,6 +37,7 @@ export type CardType =
   | 'MifareUltralight'
   | 'NTAG'
   | 'DESFire'
+  | 'EMV'
   | 'IClass';
 
 export type BlankType =
